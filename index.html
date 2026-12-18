@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Пинг-Понг — Неон</title>
+<style>
+:root {
+--bg-dark: #070b14;
+--bg-panel: rgba(13, 21, 38, 0.88);
+--border-glow: rgba(56, 189, 248, 0.35);
+--cyan: #22d3ee;
+--pink: #f43f5e;
+--white: #f8fafc;
+--muted: #94a3b8;
+--font-main: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+box-sizing: border-box;
+-webkit-tap-highlight-color: transparent;
+user-select: none;
+-webkit-user-select: none;
+}
+
+html, body {
+margin: 0;
+padding: 0;
+width: 100%;
+height: 100%;
+overflow: hidden;
+background: radial-gradient(circle at 50% 50%, #0f172a 0%, #070b14 70%, #03060c 100%);
+color: var(--white);
+font-family: var(--font-main);
+touch-action: none;
+}
+
+.app {
+position: relative;
+width: 100%;
+height: 100dvh;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 10px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 10px);
+}
+
+.game-shell {
+position: relative;
+width: 100%;
+max-width: 520px;
+height: 100%;
+max-height: 920px;
+display: flex;
+flex-direction: column;
+border-radius: 22px;
+overflow: hidden;
+background: rgba(7, 11, 20, 0.92);
+border: 1px solid rgba(148, 163, 184, 0.2);
+box-shadow:
+0 20px 60px rgba(0, 0, 0, 0.75),
+0 0 35px rgba(34, 211, 238, 0.08);
+}
+
+/* Верхняя панель управления */
+.topbar {
+display: flex;
+align-items: center;
+justify-content: space-between;
+padding: 10px 14px;
+background: rgba(15, 23, 42, 0.85);
+border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+z-index: 10;
+flex-shrink: 0;
+}
+
+.brand {
+display: flex;
+align-items: center;
+gap: 8px;
+font-weight: 700;
+font-size: 14px;
+letter-spacing: 0.06em;
+text-transform: uppercase;
+color: var(--white);
+}
+
+.brand-dot {
+width: 9px;
+height: 9px;
+border-radius: 50%;
+background: var(--cyan);
+box-shadow: 0 0 10px var(--cyan);
+}
+
+.diff-badge {
+font-size: 11px;
+font-weight: 600;
+color: var(--muted);
+padding: 3px 8px;
+border-radius: 999px;
+background: rgba(30, 41, 59, 0.9);
+border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.controls {
+display: flex;
+align-items: center;
+gap: 6px;
+}
+
+.icon-btn {
+width: 36px;
+height: 36px;
+border-radius: 10px;
+border: 1px solid rgba(148, 163, 184, 0.22);
+background: rgba(30, 41, 59, 0.8);
+color: var(--white);
+display: inline-flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.icon-btn:hover {
+border-color: var(--cyan);
+box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+}
+
+.icon-btn:active {
+transform: scale(0.93);
+}
+
+.icon-btn.muted {
+color: var(--muted);
+border-color: rgba(148, 163, 184, 0.14);
+}
+
+/* Контейнер игрового поля */
+.canvas-wrap {
+position: relative;
+flex: 1;
+width: 100%;
+min-height: 0;
+touch-action: none;
+}
+
+canvas {
+display: block;
+width: 100%;
+height: 100%;
+touch-action: none;
+cursor: none;
+}
+
+/* Оверлеи (меню, пауза, победа/поражение) */
+.overlay {
+position: absolute;
+inset: 0;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 20px;
+background: rgba(5, 8, 16, 0.72);
+backdrop-filter: blur(8px);
+-webkit-backdrop-filter: blur(8px);
+z-index: 20;
+transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.overlay.hidden {
+opacity: 0;
+visibility: hidden;
+pointer-events: none;
+}
+
+.card {
+width: 100%;
+max-width: 340px;
+padding: 26px 22px;
+border-radius: 22px;
+background: var(--bg-panel);
+border: 1px solid var(--border-glow);
+box-shadow:
+0 20px 50px rgba(0, 0, 0, 0.65),
+0 0 30px rgba(34, 211, 238, 0.12);
+text-align: center;
+}
+
+.title {
+margin: 0 0 6px;
+font-size: 30px;
+font-weight: 800;
+letter-spacing: 0.04em;
+background: linear-gradient(90deg, var(--cyan), #a5f3fc, var(--pink));
+-webkit-background-clip: text;
+background-clip: text;
+color: transparent;
+}
+
+.subtitle {
+margin: 0 0 20px;
+font-size: 13px;
+color: var(--muted);
+line-height: 1.45;
+}
+
+.result-score {
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 14px;
+margin: 12px 0 20px;
+font-size: 36px;
+font-weight: 800;
+}
+
+.result-score .ai {
+color: var(--pink);
+text-shadow: 0 0 16px rgba(244, 63, 94, 0.5);
+}
+
+.result-score .player {
+color: var(--cyan);
+text-shadow: 0 0 16px rgba(34, 211, 238, 0.5);
+}
+
+.result-score .sep {
+color: var(--muted);
+font-size: 24px;
+}
+
+.section-label {
+font-size: 11px;
+font-weight: 700;
+letter-spacing: 0.1em;
+text-transform: uppercase;
+color: var(--muted);
+margin-bottom: 10px;
+}
+
+.difficulty-group {
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 8px;
+margin-bottom: 20px;
+}
+
+.diff-btn {
+padding: 10px 6px;
+border-radius: 12px;
+border: 1px solid rgba(148, 163, 184, 0.25);
+background: rgba(15, 23, 42, 0.85);
+color: var(--muted);
+font-size: 13px;
+font-weight: 600;
+cursor: pointer;
+transition: all 0.15s ease;
+}
+
+.diff-btn:hover {
+border-color: rgba(34, 211, 238, 0.6);
+color: var(--white);
+}
+
+.diff-btn.active {
+color: #06121e;
+background: linear-gradient(135deg, #22d3ee, #38bdf8);
+border-color: transparent;
+box-shadow: 0 0 18px rgba(34, 211, 238, 0.45);
+}
+
+.primary-btn {
+width: 100%;
+padding: 14px 18px;
+border: none;
+border-radius: 14px;
+font-size: 15px;
+font-weight: 700;
+letter-spacing: 0.04em;
+color: #06121e;
+background: linear-gradient(135deg, #22d3ee 0%, #38bdf8 55%, #818cf8 100%);
+box-shadow: 0 10px 26px rgba(34, 211, 238, 0.35);
+cursor: pointer;
+transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.primary-btn:hover {
+box-shadow: 0 12px 30px rgba(34, 211, 238, 0.5);
+}
+
+.primary-btn:active {
+transform: scale(0.97);
+}
+
+.secondary-btn {
+width: 100%;
+margin-top: 10px;
+padding: 12px 16px;
+border-radius: 12px;
+border: 1px solid rgba(148, 163, 184, 0.25);
+background: rgba(30, 41, 59, 0.7);
+color: var(--white);
+font-size: 14px;
+font-weight: 600;
+cursor: pointer;
+transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.secondary-btn:hover {
+border-color: rgba(34, 211, 238, 0.5);
+}
+
+.secondary-btn:active {
+transform: scale(0.97);
+}
+
+.hints {
+margin-top: 16px;
+font-size: 12px;
+color: var(--muted);
+line-height: 1.5;
+}
+
+/* Нижняя полоска-подсказка для мобильных */
+@media (max-width: 540px) {
+.app {
+padding: 0;
+}
+.game-shell {
+max-width: 100%;
+max-height: 100%;
+border-radius: 0;
+border: none;
+}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="game-shell">
+<!-- Верхняя панель -->
+<header class="topbar">
+<div class="brand">
+<span class="brand-dot"></span>
+<span>Пинг-Понг</span>
+<span class="diff-badge" id="diffBadge">Средний</span>
+</div>
+
+<div class="controls">
+<button class="icon-btn" id="soundBtn" title="Звук" aria-label="Переключить звук">
+<!-- Иконка звука -->
+<svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+</svg>
+<svg id="soundIconOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+<line x1="23" y1="9" x2="17" y2="15"></line>
+<line x1="17" y1="9" x2="23" y2="15"></line>
+</svg>
+</button>
+
+<button class="icon-btn" id="pauseBtn" title="Пауза" aria-label="Пауза">
+<svg id="pauseIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+<line x1="8" y1="5" x2="8" y2="19"></line>
+<line x1="16" y1="5" x2="16" y2="19"></line>
+</svg>
+<svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" style="display:none">
+<polygon points="7 5 19 12 7 19 7 5"></polygon>
+</svg>
+</button>
+
+<button class="icon-btn" id="restartBtn" title="Начать заново" aria-label="Перезапуск игры">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+<polyline points="3 3 3 8 8 8"></polyline>
+</svg>
+</button>
+</div>
+</header>
+
+<!-- Игровое поле -->
+<div class="canvas-wrap" id="canvasWrap">
+<canvas id="gameCanvas"></canvas>
+
+<!-- Стартовый экран / Меню -->
+<div class="overlay" id="startOverlay">
+<div class="card">
+<h1 class="title">ПИНГ-ПОНГ</h1>
+<p class="subtitle">Игрок (снизу) против ИИ (сверху).<br>Игра до <strong>7 очков</strong>.</p>
+
+<div class="section-label">Уровень сложности ИИ</div>
+<div class="difficulty-group" id="startDifficulty">
+<button class="diff-btn" data-diff="easy">Лёгкий</button>
+<button class="diff-btn active" data-diff="medium">Средний</button>
+<button class="diff-btn" data-diff="hard">Сложный</button>
+</div>
+
+<button class="primary-btn" id="startBtn">Играть</button>
+
+<div class="hints">
+📱 На Android: двигайте ракетку пальцем<br>
+💻 На ПК: мышь или клавиши ← / → (A / D)
+</div>
+</div>
+</div>
+
+<!-- Экран паузы -->
+<div class="overlay hidden" id="pauseOverlay">
+<div class="card">
+<h2 class="title">ПАУЗА</h2>
+<p class="subtitle">Текущий счёт: <span id="pauseScore">0 : 0</span></p>
+<button class="primary-btn" id="resumeBtn">Продолжить</button>
+<button class="secondary-btn" id="pauseRestartBtn">Начать заново</button>
+</div>
+</div>
+
+<!-- Экран победы / поражения -->
+<div class="overlay hidden" id="endOverlay">
+<div class="card">
+<h2 class="title" id="endTitle">ПОБЕДА!</h2>
+<p class="subtitle" id="endSubtitle">Вы обыграли компьютер</p>
+
+<div class="result-score">
+<span class="ai" id="endAiScore">0</span>
+<span class="sep">:</span>
+<span class="player" id="endPlayerScore">7</span>
+</div>
+
+<div class="section-label">Сложность для реванша</div>
+<div class="difficulty-group" id="endDifficulty">
+<button class="diff-btn" data-diff="easy">Лёгкий</button>
+<button class="diff-btn active" data-diff="medium">Средний</button>
+<button class="diff-btn" data-diff="hard">Сложный</button>
+</div>
+
+<button class="primary-btn" id="playAgainBtn">Играть снова</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+(() => {
+// --- Константы и настройки ---
+const WIN_SCORE = 7;
+
+const DIFFICULTIES = {
+easy: {
+label: 'Лёгкий',
+aiMaxSpeedFactor: 0.48, // доля от ширины поля в секунду
+reactionDelay: 0.17, // задержка реакции
+errorSpread: 0.16, // разброс ошибки (доля ширины поля)
+ballBaseSpeedFactor: 0.62,
+ballSpeedStep: 1.035,
+ballMaxSpeedFactor: 1.25
+},
+medium: {
+label: 'Средний',
+aiMaxSpeedFactor: 0.68,
+reactionDelay: 0.09,
+errorSpread: 0.08,
+ballBaseSpeedFactor: 0.72,
+ballSpeedStep: 1.045,
+ballMaxSpeedFactor: 1.48
+},
+hard: {
+label: 'Сложный',
+aiMaxSpeedFactor: 0.92,
+reactionDelay: 0.035,
+errorSpread: 0.025,
+ballBaseSpeedFactor: 0.80,
+ballSpeedStep: 1.055,
+ballMaxSpeedFactor: 1.65
+}
+};
+
+// --- DOM элементы ---
+const canvasWrap = document.getElementById('canvasWrap');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const diffBadge = document.getElementById('diffBadge');
+const soundBtn = document.getElementById('soundBtn');
+const soundIconOn = document.getElementById('soundIconOn');
+const soundIconOff = document.getElementById('soundIconOff');
+const pauseBtn = document.getElementById('pauseBtn');
+const pauseIcon = document.getElementById('pauseIcon');
+const playIcon = document.getElementById('playIcon');
+const restartBtn = document.getElementById('restartBtn');
+
+const startOverlay = document.getElementById('startOverlay');
+const pauseOverlay = document.getElementById('pauseOverlay');
+const endOverlay = document.getElementById('endOverlay');
+
+const startBtn = document.getElementById('startBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+const playAgainBtn = document.getElementById('playAgainBtn');
+
+const pauseScoreEl = document.getElementById('pauseScore');
+const endTitleEl = document.getElementById('endTitle');
+const endSubtitleEl = document.getElementById('endSubtitle');
+const endAiScoreEl = document.getElementById('endAiScore');
+const endPlayerScoreEl = document.getElementById('endPlayerScore');
+
+// --- Звуковой движок (Web Audio API) ---
+let audioCtx = null;
+let soundEnabled = true;
+
+function ensureAudio() {
+if (!soundEnabled) return null;
+try {
+if (!audioCtx) {
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+if (AudioContextClass) {
+audioCtx = new AudioContextClass();
+}
+}
+if (audioCtx && audioCtx.state === 'suspended') {
+audioCtx.resume();
+}
+} catch (err) {
+return null;
+}
+return audioCtx;
+}
+
+function playTone(freqStart, freqEnd, duration, type = 'sine', volume = 0.14) {
+const ac = ensureAudio();
+if (!ac) return;
+const now = ac.currentTime;
+const osc = ac.createOscillator();
+const gain = ac.createGain();
+osc.type = type;
+osc.frequency.setValueAtTime(freqStart, now);
+if (freqEnd !== freqStart) {
+osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+}
+gain.gain.setValueAtTime(volume, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+osc.connect(gain);
+gain.connect(ac.destination);
+osc.start(now);
+osc.stop(now + duration);
+}
+
+function sfxPaddle(isPlayer) {
+playTone(isPlayer ? 460 : 380, isPlayer ? 620 : 300, 0.08, 'triangle', 0.16);
+}
+
+function sfxWall() {
+playTone(250, 170, 0.06, 'sine', 0.1);
+}
+
+function sfxGoal(playerScored) {
+if (playerScored) {
+playTone(523, 659, 0.14, 'triangle', 0.16);
+setTimeout(() => playTone(659, 784, 0.22, 'triangle', 0.16), 110);
+} else {
+playTone(320, 220, 0.16, 'sawtooth', 0.1);
+setTimeout(() => playTone(220, 150, 0.26, 'sawtooth', 0.1), 120);
+}
+}
+
+// --- Состояние игры ---
+let width = 360;
+let height = 640;
+let dpr = 1;
+
+let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'ended'
+let currentDiff = 'medium';
+
+let playerScore = 0;
+let aiScore = 0;
+let rallyCount = 0;
+let serveTimer = 0;
+let serveDirection = 1; // 1 = вниз к игроку, -1 = вверх к ИИ
+
+const player = { x: 0, y: 0, w: 96, h: 14, targetX: 0 };
+const ai = { x: 0, y: 0, w: 96, h: 14, targetX: 0, aimError: 0, reactTimer: 0 };
+const ball = { x: 0, y: 0, r: 9, vx: 0, vy: 0, speed: 320, trail: [] };
+
+const particles = [];
+const keys = { left: false, right: false };
+let pointerActive = false;
+
+// --- Адаптация размеров через ResizeObserver и devicePixelRatio ---
+function resizeCanvas() {
+const rect = canvasWrap.getBoundingClientRect();
+const prevW = width || rect.width;
+const prevH = height || rect.height;
+
+width = Math.max(240, rect.width);
+height = Math.max(320, rect.height);
+dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+canvas.width = Math.round(width * dpr);
+canvas.height = Math.round(height * dpr);
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+const paddleW = Math.max(70, Math.min(132, width * 0.24));
+const paddleH = Math.max(12, Math.min(16, height * 0.02));
+const marginY = Math.max(24, height * 0.055);
+
+player.w = paddleW;
+player.h = paddleH;
+player.y = height - marginY - paddleH / 2;
+
+ai.w = paddleW;
+ai.h = paddleH;
+ai.y = marginY + paddleH / 2;
+
+ball.r = Math.max(7, Math.min(11, Math.min(width, height) * 0.022));
+
+// Масштабирование позиций при ресайзе
+if (prevW > 0 && prevH > 0) {
+player.x = (player.x / prevW) * width;
+player.targetX = (player.targetX / prevW) * width;
+ai.x = (ai.x / prevW) * width;
+ai.targetX = (ai.targetX / prevW) * width;
+ball.x = (ball.x / prevW) * width;
+ball.y = (ball.y / prevH) * height;
+} else {
+resetPositions();
+}
+
+clampPaddles();
+}
+
+function clampPaddles() {
+const minX = player.w / 2 + 8;
+const maxX = width - player.w / 2 - 8;
+player.x = Math.max(minX, Math.min(maxX, player.x));
+player.targetX = Math.max(minX, Math.min(maxX, player.targetX));
+ai.x = Math.max(minX, Math.min(maxX, ai.x));
+ai.targetX = Math.max(minX, Math.min(maxX, ai.targetX));
+}
+
+function resetPositions() {
+player.x = width / 2;
+player.targetX = width / 2;
+ai.x = width / 2;
+ai.targetX = width / 2;
+ball.x = width / 2;
+ball.y = height / 2;
+ball.vx = 0;
+ball.vy = 0;
+ball.trail = [];
+}
+
+function prepareServe(direction) {
+const cfg = DIFFICULTIES[currentDiff];
+serveDirection = direction;
+serveTimer = 0.65;
+rallyCount = 0;
+ball.x = width / 2;
+ball.y = height / 2;
+ball.vx = 0;
+ball.vy = 0;
+ball.trail = [];
+ball.speed = Math.max(260, Math.min(height * cfg.ballBaseSpeedFactor, 620));
+ai.aimError = (Math.random() * 2 - 1) * width * cfg.errorSpread;
+}
+
+function launchBall() {
+const angle = (Math.random() * 0.72 - 0.36); // небольшой случайный угол
+ball.vx = Math.sin(angle) * ball.speed;
+ball.vy = Math.cos(angle) * ball.speed * serveDirection;
+}
+
+function spawnParticles(x, y, color, count = 12) {
+for (let i = 0; i < count; i++) {
+const angle = Math.random() * Math.PI * 2;
+const speed = 50 + Math.random() * 190;
+particles.push({
+x,
+y,
+vx: Math.cos(angle) * speed,
+vy: Math.sin(angle) * speed,
+life: 0.35 + Math.random() * 0.25,
+maxLife: 0.6,
+r: 2 + Math.random() * 3,
+color
+});
+}
+}
+
+// --- Управление сложностью ---
+function setDifficulty(diff) {
+if (!DIFFICULTIES[diff]) return;
+currentDiff = diff;
+diffBadge.textContent = DIFFICULTIES[diff].label;
+document.querySelectorAll('.diff-btn').forEach(btn => {
+btn.classList.toggle('active', btn.dataset.diff === diff);
+});
+}
+
+// --- Управление состоянием игры ---
+function startNewGame() {
+ensureAudio();
+playerScore = 0;
+aiScore = 0;
+resetPositions();
+prepareServe(Math.random() < 0.5 ? 1 : -1);
+gameState = 'playing';
+updateOverlays();
+}
+
+function togglePause() {
+if (gameState === 'playing') {
+gameState = 'paused';
+pauseScoreEl.textContent = ${aiScore} : ${playerScore};
+} else if (gameState === 'paused') {
+gameState = 'playing';
+}
+updateOverlays();
+}
+
+function endGame(playerWon) {
+gameState = 'ended';
+endTitleEl.textContent = playerWon ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
+endSubtitleEl.textContent = playerWon
+? 'Отличная реакция — вы обыграли компьютер!'
+: 'ИИ оказался сильнее. Попробуете реванш?';
+endAiScoreEl.textContent = aiScore;
+endPlayerScoreEl.textContent = playerScore;
+updateOverlays();
+}
+
+function updateOverlays() {
+startOverlay.classList.toggle('hidden', gameState !== 'menu');
+pauseOverlay.classList.toggle('hidden', gameState !== 'paused');
+endOverlay.classList.toggle('hidden', gameState !== 'ended');
+
+const isPaused = gameState === 'paused';
+pauseIcon.style.display = isPaused ? 'none' : 'block';
+playIcon.style.display = isPaused ? 'block' : 'none';
+}
+
+// --- Обновление физики ---
+function update(dt) {
+// Частицы обновляем всегда для плавности
+for (let i = particles.length - 1; i >= 0; i--) {
+const p = particles[i];
+p.x += p.vx * dt;
+p.y += p.vy * dt;
+p.life -= dt;
+if (p.life <= 0) particles.splice(i, 1);
+}
+
+if (gameState !== 'playing') return;
+
+// Управление игроком с клавиатуры
+const keySpeed = width * 1.15;
+if (keys.left) player.targetX -= keySpeed * dt;
+if (keys.right) player.targetX += keySpeed * dt;
+clampPaddles();
+
+// Плавное следование ракетки игрока за целью
+const smooth = pointerActive ? 28 : 22;
+player.x += (player.targetX - player.x) * Math.min(1, smooth * dt);
+
+// Логика ИИ
+const cfg = DIFFICULTIES[currentDiff];
+ai.reactTimer -= dt;
+if (ai.reactTimer <= 0) {
+ai.reactTimer = cfg.reactionDelay;
+if (ball.vy < 0) {
+// Предсказание с честной погрешностью
+ai.targetX = ball.x + ai.aimError;
+} else {
+// Мяч летит к игроку — возвращаемся ближе к центру
+ai.targetX = width / 2 + (Math.random() * 2 - 1) * width * 0.06;
+}
+}
+const aiSpeed = width * cfg.aiMaxSpeedFactor;
+const aiDelta = ai.targetX - ai.x;
+const maxAiMove = aiSpeed * dt;
+if (Math.abs(aiDelta) <= maxAiMove) {
+ai.x = ai.targetX;
+} else {
+ai.x += Math.sign(aiDelta) * maxAiMove;
+}
+clampPaddles();
+
+// Пауза перед подачей
+if (serveTimer > 0) {
+serveTimer -= dt;
+if (serveTimer <= 0) {
+launchBall();
+}
+return;
+}
+
+// Движение мяча
+ball.trail.push({ x: ball.x, y: ball.y });
+if (ball.trail.length > 14) ball.trail.shift();
+
+ball.x += ball.vx * dt;
+ball.y += ball.vy * dt;
+
+// Отскок от левой и правой стен
+if (ball.x - ball.r < 0) {
+ball.x = ball.r;
+ball.vx = Math.abs(ball.vx);
+sfxWall();
+spawnParticles(ball.x, ball.y, '#94a3b8', 7);
+} else if (ball.x + ball.r > width) {
+ball.x = width - ball.r;
+ball.vx = -Math.abs(ball.vx);
+sfxWall();
+spawnParticles(ball.x, ball.y, '#94a3b8', 7);
+}
+
+// Проверка столкновения с ракеткой игрока (снизу)
+if (
+ball.vy > 0 &&
+ball.y + ball.r >= player.y - player.h / 2 &&
+ball.y - ball.r <= player.y + player.h / 2 &&
+ball.x >= player.x - player.w / 2 - ball.r &&
+ball.x <= player.x + player.w / 2 + ball.r
+) {
+handlePaddleHit(player, true);
+}
+
+// Проверка столкновения с ракеткой ИИ (сверху)
+if (
+ball.vy < 0 &&
+ball.y - ball.r <= ai.y + ai.h / 2 &&
+ball.y + ball.r >= ai.y - ai.h / 2 &&
+ball.x >= ai.x - ai.w / 2 - ball.r &&
+ball.x <= ai.x + ai.w / 2 + ball.r
+) {
+handlePaddleHit(ai, false);
+}
+
+// Гол игроку (мяч улетел вниз)
+if (ball.y - ball.r > height + 10) {
+aiScore++;
+sfxGoal(false);
+spawnParticles(ball.x, height - 10, '#f43f5e', 20);
+if (aiScore >= WIN_SCORE) {
+endGame(false);
+} else {
+prepareServe(1);
+}
+}
+
+// Гол ИИ (мяч улетел вверх)
+if (ball.y + ball.r < -10) {
+playerScore++;
+sfxGoal(true);
+spawnParticles(ball.x, 10, '#22d3ee', 20);
+if (playerScore >= WIN_SCORE) {
+endGame(true);
+} else {
+prepareServe(-1);
+}
+}
+}
+
+function handlePaddleHit(paddle, isPlayer) {
+const cfg = DIFFICULTIES[currentDiff];
+rallyCount++;
+
+// Точка попадания от -1 (левый край) до +1 (правый край)
+const rel = Math.max(-1, Math.min(1, (ball.x - paddle.x) / (paddle.w / 2)));
+const maxBounceAngle = Math.PI * 0.36; // ~65 градусов
+const angle = rel * maxBounceAngle;
+
+// Постепенное ускорение мяча
+const maxSpeed = Math.min(height * cfg.ballMaxSpeedFactor, 1100);
+ball.speed = Math.min(maxSpeed, ball.speed * cfg.ballSpeedStep);
+
+ball.vx = Math.sin(angle) * ball.speed;
+ball.vy = Math.cos(angle) * ball.speed * (isPlayer ? -1 : 1);
+
+// Выталкиваем мяч за пределы ракетки, чтобы не залипал
+ball.y = isPlayer
+? paddle.y - paddle.h / 2 - ball.r - 1
+: paddle.y + paddle.h / 2 + ball.r + 1;
+
+// Обновляем небольшую ошибку ИИ после отскока
+ai.aimError = (Math.random() * 2 - 1) * width * cfg.errorSpread;
+
+sfxPaddle(isPlayer);
+spawnParticles(ball.x, ball.y, isPlayer ? '#22d3ee' : '#f43f5e', 14);
+}
+
+// --- Отрисовка ---
+function drawRoundedRect(x, y, w, h, r) {
+const radius = Math.min(r, w / 2, h / 2);
+ctx.beginPath();
+ctx.moveTo(x + radius, y);
+ctx.arcTo(x + w, y, x + w, y + h, radius);
+ctx.arcTo(x + w, y + h, x, y + h, radius);
+ctx.arcTo(x, y + h, x, y, radius);
+ctx.arcTo(x, y, x + w, y, radius);
+ctx.closePath();
+}
+
+function render() {
+// Тёмный фон поля
+ctx.fillStyle = '#070b14';
+ctx.fillRect(0, 0, width, height);
+
+// Лёгкая сетка / центральная линия
+ctx.save();
+ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+ctx.lineWidth = 2;
+ctx.setLineDash([10, 10]);
+ctx.beginPath();
+ctx.moveTo(12, height / 2);
+ctx.lineTo(width - 12, height / 2);
+ctx.stroke();
+ctx.setLineDash([]);
+
+// Центральный круг
+ctx.beginPath();
+ctx.arc(width / 2, height / 2, Math.min(width, height) * 0.11, 0, Math.PI * 2);
+ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+ctx.lineWidth = 2;
+ctx.stroke();
+ctx.restore();
+
+// Счёт на поле (сверху ИИ, снизу Игрок)
+ctx.save();
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+const scoreFontSize = Math.max(46, Math.min(78, width * 0.16));
+ctx.font = 800 ${scoreFontSize}px ${getComputedStyle(document.body).fontFamily};
+
+// Счёт ИИ
+ctx.fillStyle = 'rgba(244, 63, 94, 0.34)';
+ctx.fillText(String(aiScore), width / 2, height * 0.28);
+
+// Счёт Игрока
+ctx.fillStyle = 'rgba(34, 211, 238, 0.34)';
+ctx.fillText(String(playerScore), width / 2, height * 0.72);
+ctx.restore();
+
+// След за мячом
+for (let i = 0; i < ball.trail.length; i++) {
+const t = ball.trail[i];
+const ratio = (i + 1) / ball.trail.length;
+ctx.beginPath();
+ctx.arc(t.x, t.y, ball.r * ratio * 0.9, 0, Math.PI * 2);
+ctx.fillStyle = rgba(248, 250, 252, ${ratio * 0.25});
+ctx.fill();
+}
+
+// Ракетка ИИ (верхняя, розовый неон)
+ctx.save();
+ctx.shadowColor = '#f43f5e';
+ctx.shadowBlur = 18;
+ctx.fillStyle = '#fb7185';
+drawRoundedRect(ai.x - ai.w / 2, ai.y - ai.h / 2, ai.w, ai.h, 8);
+ctx.fill();
+ctx.restore();
+
+// Ракетка Игрока (нижняя, голубой неон)
+ctx.save();
+ctx.shadowColor = '#22d3ee';
+ctx.shadowBlur = 18;
+ctx.fillStyle = '#67e8f9';
+drawRoundedRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h, 8);
+ctx.fill();
+ctx.restore();
+
+// Мяч
+ctx.save();
+ctx.shadowColor = '#e2e8f0';
+ctx.shadowBlur = 16;
+ctx.fillStyle = '#ffffff';
+ctx.beginPath();
+ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+
+// Частицы
+for (const p of particles) {
+const alpha = Math.max(0, p.life / p.maxLife);
+ctx.save();
+ctx.globalAlpha = alpha;
+ctx.fillStyle = p.color;
+ctx.beginPath();
+ctx.arc(p.x, p.y, p.r * alpha, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
+}
+
+// --- Главный цикл ---
+let lastTime = 0;
+function loop(timestamp) {
+if (!lastTime) lastTime = timestamp;
+const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+lastTime = timestamp;
+
+update(dt);
+render();
+requestAnimationFrame(loop);
+}
+
+// --- Обработка ввода (Touch, Mouse, Keyboard) ---
+function setPlayerFromClientX(clientX) {
+const rect = canvas.getBoundingClientRect();
+player.targetX = clientX - rect.left;
+clampPaddles();
+}
+
+canvas.addEventListener('touchstart', (e) => {
+if (gameState !== 'playing') return;
+e.preventDefault();
+ensureAudio();
+pointerActive = true;
+if (e.touches[0]) setPlayerFromClientX(e.touches[0].clientX);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+if (gameState !== 'playing') return;
+e.preventDefault();
+if (e.touches[0]) setPlayerFromClientX(e.touches[0].clientX);
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => {
+pointerActive = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+if (gameState !== 'playing') return;
+pointerActive = true;
+setPlayerFromClientX(e.clientX);
+});
+
+canvas.addEventListener('mouseleave', () => {
+pointerActive = false;
+});
+
+window.addEventListener('keydown', (e) => {
+if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') {
+keys.left = true;
+pointerActive = false;
+}
+if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
+keys.right = true;
+pointerActive = false;
+}
+if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+if (gameState === 'playing' || gameState === 'paused') {
+togglePause();
+}
+}
+});
+
+window.addEventListener('keyup', (e) => {
+if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') {
+keys.left = false;
+}
+if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
+keys.right = false;
+}
+});
+
+// --- Кнопки интерфейса ---
+document.querySelectorAll('.diff-btn').forEach(btn => {
+btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
+});
+
+startBtn.addEventListener('click', startNewGame);
+resumeBtn.addEventListener('click', togglePause);
+pauseBtn.addEventListener('click', () => {
+if (gameState === 'playing' || gameState === 'paused') togglePause();
+});
+restartBtn.addEventListener('click', startNewGame);
+pauseRestartBtn.addEventListener('click', startNewGame);
+playAgainBtn.addEventListener('click', startNewGame);
+
+soundBtn.addEventListener('click', () => {
+soundEnabled = !soundEnabled;
+soundBtn.classList.toggle('muted', !soundEnabled);
+soundIconOn.style.display = soundEnabled ? 'block' : 'none';
+soundIconOff.style.display = soundEnabled ? 'none' : 'block';
+if (soundEnabled) ensureAudio();
+});
+
+// --- Наблюдатель размеров ---
+const ro = new ResizeObserver(resizeCanvas);
+ro.observe(canvasWrap);
+
+// --- Запуск ---
+window.addEventListener('load', () => {
+setDifficulty('medium');
+resizeCanvas();
+resetPositions();
+updateOverlays();
+requestAnimationFrame(loop);
+});
+})();
+</script>
+</body>
+</html>
