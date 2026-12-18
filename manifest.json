@@ -1,0 +1,11 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "pipelayer21.github",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "pipelayer21.github",
+  "start_url": "/",
+  "theme_color": "#0b0f19"
+}
